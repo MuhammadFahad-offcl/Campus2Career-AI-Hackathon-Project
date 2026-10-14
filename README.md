@@ -4,6 +4,8 @@
 
 > Understand your gap. Fix your application. Become more job-ready.
 
+**Live app:** [campus2career-ai.vercel.app](https://campus2career-ai.vercel.app/). Every feature works without an account.
+
 Upload a resume and paste a target job or internship description. Campus2Career AI shows how well the resume fits that job, what is missing, and what to do next. It then helps you improve the resume, close the gaps in seven days, and practise the interview.
 
 **Design principle: AI interprets, rules decide.** The language model reads resumes and job descriptions and writes suggestions. Scores, permissions, progress and safety checks are ordinary application code, so results are repeatable and can be explained.

@@ -55,7 +55,7 @@ const features = [
   {
     icon: Target,
     title: "Job Match + Skill Gap",
-    description: "Compare your profile against real job descriptions. See matched, partial, and missing skills at a glance.",
+    description: "Compare your profile against real job descriptions. See demonstrated, mentioned, and missing skills at a glance.",
     active: true,
   },
   {
@@ -185,7 +185,7 @@ export default function LandingPage() {
                 <div>
                   <div className="mb-2.5 flex items-center gap-2">
                     <CheckCircle2 className="size-4 text-emerald-600" />
-                    <h3 className="text-sm font-semibold text-foreground">Matched Skills</h3>
+                    <h3 className="text-sm font-semibold text-foreground">Demonstrated Skills</h3>
                     <Badge variant="secondary" className="ml-auto text-[10px]">{PREVIEW_SKILLS_MATCHED.length} found</Badge>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -203,7 +203,7 @@ export default function LandingPage() {
                     <div className="size-4 flex items-center justify-center text-amber-500">
                       <span className="text-xs font-bold">~</span>
                     </div>
-                    <h3 className="text-sm font-semibold text-foreground">Partial Skills</h3>
+                    <h3 className="text-sm font-semibold text-foreground">Mentioned Skills</h3>
                     <Badge variant="secondary" className="ml-auto text-[10px]">{PREVIEW_SKILLS_PARTIAL.length} found</Badge>
                   </div>
                   <div className="flex flex-wrap gap-1.5">

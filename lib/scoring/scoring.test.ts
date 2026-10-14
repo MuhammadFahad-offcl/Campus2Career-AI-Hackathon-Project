@@ -601,6 +601,48 @@ describe("computeMatch — edge cases", () => {
     expect(mlGap?.present).toBe(true);
   });
 
+  it("partial matching works on whole words (React matches React Native)", () => {
+    const profile = makeProfile({ skills: [makeSkill("React", true)] });
+    const job = makeJob({ requiredSkills: ["React Native"] });
+
+    const gap = computeMatch(profile, job).gaps.find((g) => g.skill === "React Native");
+
+    expect(gap?.present).toBe(true);
+  });
+
+  it("does not match a short skill inside a longer word (C vs AWS EC2)", () => {
+    const profile = makeProfile({
+      skills: [makeSkill("C", true), makeSkill("Python", true)],
+    });
+    const job = makeJob({ requiredTechnologies: ["AWS (EC2, S3, Lambda)"] });
+
+    const gap = computeMatch(profile, job).gaps.find((g) => g.skill === "AWS (EC2, S3, Lambda)");
+
+    expect(gap?.present).toBe(false);
+  });
+
+  it("does not match Java against JavaScript, or C against C++ in project technologies", () => {
+    const profile = makeProfile({
+      skills: [makeSkill("Java", true)],
+      projects: [
+        {
+          name: "Systems project",
+          description: "A C project",
+          technologies: ["C"],
+          highlights: [],
+          links: [],
+          evidenceIds: [],
+        },
+      ],
+    });
+    const job = makeJob({ requiredSkills: ["JavaScript"], requiredTechnologies: ["C++"] });
+
+    const result = computeMatch(profile, job);
+
+    expect(result.gaps.find((g) => g.skill === "JavaScript")?.present).toBe(false);
+    expect(result.gaps.find((g) => g.skill === "C++")?.present).toBe(false);
+  });
+
   it("recommendations are limited to 6 items", () => {
     const profile = makeProfile();
     const job = makeJob({

@@ -52,16 +52,23 @@ export function PageHeader({ title, description, children }: PageHeaderProps) {
       </div>
       <div className="flex items-center gap-2 shrink-0">
         {children}
+        {/* Notifications and search are not built yet: no unread dot, and both
+            are marked "Coming soon" so a click does not look broken. */}
         <button
-          className="relative flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-all duration-150 hover:bg-muted hover:text-foreground active:scale-90"
-          aria-label="Notifications"
+          type="button"
+          aria-disabled="true"
+          title="Notifications: coming soon"
+          className="relative flex size-8 cursor-default items-center justify-center rounded-lg text-muted-foreground/60"
+          aria-label="Notifications (coming soon)"
         >
           <Bell className="size-4" />
-          <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-primary ring-2 ring-background" />
         </button>
         <button
-          className="hidden sm:flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-all duration-150 hover:bg-muted hover:text-foreground active:scale-90"
-          aria-label="Search"
+          type="button"
+          aria-disabled="true"
+          title="Search: coming soon"
+          className="hidden sm:flex size-8 cursor-default items-center justify-center rounded-lg text-muted-foreground/60"
+          aria-label="Search (coming soon)"
         >
           <Search className="size-4" />
         </button>

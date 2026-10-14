@@ -23,6 +23,18 @@ function normalize(s: string): string {
   return s.trim().toLowerCase().replace(/[^a-z0-9+#.\s-]/g, "");
 }
 
+/**
+ * True when `term` appears in `text` as a whole word or phrase. Letters,
+ * digits, "+" and "#" count as part of a word, so "c" does not match
+ * "ec2", "c++" or "c#", and "java" does not match "javascript".
+ */
+export function containsWholeTerm(text: string, term: string): boolean {
+  if (!term || !text) return false;
+  if (text === term) return true;
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^a-z0-9+#])${escaped}($|[^a-z0-9+#])`).test(text);
+}
+
 function skillNameSet(skills: Skill[]): Map<string, Skill> {
   const map = new Map<string, Skill>();
   for (const s of skills) {
@@ -58,14 +70,17 @@ function findCandidateSkill(
     return { name: jobSkillName, category: "technical", isMentioned: true, isDemonstrated: false, supportLevel: "mentioned", confidence: 0.4, evidenceIds: [], evidence: [] };
   }
 
-  // Substring / multi-word match (e.g. "machine learning" matches "ml")
+  // Partial match on whole words only (e.g. "react" matches "react native").
+  // A plain substring test let short names leak into longer ones: the
+  // language "C" matched "AWS (EC2, S3, Lambda)" and "Java" matched
+  // "JavaScript".
   for (const [key, skill] of candidateSkills) {
-    if (key.includes(normalized) || normalized.includes(key)) {
+    if (containsWholeTerm(key, normalized) || containsWholeTerm(normalized, key)) {
       return skill;
     }
   }
   for (const techName of candidateTechNames) {
-    if (techName.includes(normalized) || normalized.includes(techName)) {
+    if (containsWholeTerm(techName, normalized) || containsWholeTerm(normalized, techName)) {
       return { name: jobSkillName, category: "technical", isMentioned: true, isDemonstrated: false, supportLevel: "mentioned", confidence: 0.3, evidenceIds: [], evidence: [] };
     }
   }

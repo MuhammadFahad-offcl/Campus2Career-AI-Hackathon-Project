@@ -73,12 +73,12 @@ export function SkillGapsCard({
     >
       <div className="mb-4 flex flex-wrap gap-2">
         <CountChip
-          label="matched"
+          label="demonstrated"
           count={skills.matched}
           tone="border-emerald-200 bg-emerald-50 text-emerald-700"
         />
         <CountChip
-          label="partial"
+          label="mentioned"
           count={skills.partial}
           tone="border-amber-200 bg-amber-50 text-amber-700"
         />
