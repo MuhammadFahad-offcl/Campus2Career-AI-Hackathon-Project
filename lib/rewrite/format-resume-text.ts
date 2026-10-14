@@ -16,8 +16,6 @@ import type {
   Achievement,
 } from "@/types";
 
-const SECTION_DIVIDER = "─".repeat(60);
-
 function heading(title: string): string {
   return `${title.toUpperCase()}\n${"-".repeat(title.length)}`;
 }
@@ -91,9 +89,39 @@ function formatCertificationEntry(cert: Certification): string {
   return parts.filter(Boolean).join(" ");
 }
 
-function formatAchievementEntry(ach: Achievement): string {
-  const header = [ach.title, ach.date && `(${ach.date})`].filter(Boolean).join(" ");
+/**
+ * One line per achievement. The date is left out when the title already
+ * contains it, so "University Hackathon 2025" never becomes
+ * "University Hackathon 2025 (2025)".
+ */
+function achievementLine(ach: Achievement): string {
+  const showDate = ach.date && !ach.title.includes(ach.date);
+  const header = [ach.title, showDate && `(${ach.date})`].filter(Boolean).join(" ");
   return ach.description ? `${header}: ${ach.description}` : header;
+}
+
+export type ResumeSectionKey =
+  | "summary"
+  | "experience"
+  | "projects"
+  | "education"
+  | "skills"
+  | "certifications"
+  | "achievements"
+  | "languages";
+
+/**
+ * The order sections appear in, shared by the on-screen preview, the text
+ * download and the Word download so all three match. A candidate with no
+ * work experience (most students) gets Education before Projects, which is
+ * the usual layout for a student resume.
+ */
+export function resumeSectionOrder(profile: CandidateProfile): ResumeSectionKey[] {
+  const middle: ResumeSectionKey[] =
+    profile.experience.length > 0
+      ? ["experience", "projects", "education"]
+      : ["education", "projects"];
+  return ["summary", ...middle, "skills", "certifications", "achievements", "languages"];
 }
 
 /**
@@ -117,50 +145,40 @@ export function formatProfileAsPlainText(profile: CandidateProfile): string {
   if (links.length > 0) headerLines.push(links.join(" | "));
   sections.push(headerLines.join("\n"));
 
-  if (profile.summary) {
-    sections.push(`${heading("Summary")}\n${profile.summary}`);
-  }
-
-  if (profile.experience.length > 0) {
-    sections.push(
-      `${heading("Experience")}\n${profile.experience.map(formatExperienceEntry).join("\n\n")}`
-    );
-  }
-
-  if (profile.projects.length > 0) {
-    sections.push(
-      `${heading("Projects")}\n${profile.projects.map(formatProjectEntry).join("\n\n")}`
-    );
-  }
-
-  if (profile.education.length > 0) {
-    sections.push(
-      `${heading("Education")}\n${profile.education.map(formatEducationEntry).join("\n\n")}`
-    );
-  }
-
   const skillNames = dedupedSkillNames(profile);
-  if (skillNames.length > 0) {
-    sections.push(`${heading("Skills")}\n${skillNames.join(", ")}`);
+  const render: Record<ResumeSectionKey, () => string | null> = {
+    summary: () => (profile.summary ? `${heading("Summary")}\n${profile.summary}` : null),
+    experience: () =>
+      profile.experience.length > 0
+        ? `${heading("Experience")}\n${profile.experience.map(formatExperienceEntry).join("\n\n")}`
+        : null,
+    projects: () =>
+      profile.projects.length > 0
+        ? `${heading("Projects")}\n${profile.projects.map(formatProjectEntry).join("\n\n")}`
+        : null,
+    education: () =>
+      profile.education.length > 0
+        ? `${heading("Education")}\n${profile.education.map(formatEducationEntry).join("\n\n")}`
+        : null,
+    skills: () => (skillNames.length > 0 ? `${heading("Skills")}\n${skillNames.join(", ")}` : null),
+    certifications: () =>
+      profile.certifications.length > 0
+        ? `${heading("Certifications")}\n${profile.certifications.map(formatCertificationEntry).join("\n")}`
+        : null,
+    achievements: () =>
+      profile.achievements.length > 0
+        ? `${heading("Achievements")}\n${profile.achievements.map((a) => `  • ${achievementLine(a)}`).join("\n")}`
+        : null,
+    languages: () =>
+      profile.languages.length > 0 ? `${heading("Languages")}\n${profile.languages.join(", ")}` : null,
+  };
+
+  for (const key of resumeSectionOrder(profile)) {
+    const block = render[key]();
+    if (block) sections.push(block);
   }
 
-  if (profile.certifications.length > 0) {
-    sections.push(
-      `${heading("Certifications")}\n${profile.certifications.map(formatCertificationEntry).join("\n")}`
-    );
-  }
-
-  if (profile.achievements.length > 0) {
-    sections.push(
-      `${heading("Achievements")}\n${profile.achievements.map(formatAchievementEntry).join("\n")}`
-    );
-  }
-
-  if (profile.languages.length > 0) {
-    sections.push(`${heading("Languages")}\n${profile.languages.join(", ")}`);
-  }
-
-  return sections.join(`\n\n${SECTION_DIVIDER}\n\n`);
+  return sections.join("\n\n");
 }
 
-export { dedupedSkillNames };
+export { dedupedSkillNames, achievementLine };

@@ -11,7 +11,12 @@ import {
 } from "lucide-react";
 import type { CandidateProfile } from "@/types";
 import type { UnresolvedSuggestion } from "@/lib/rewrite/apply-suggestions";
-import { dedupedSkillNames } from "@/lib/rewrite/format-resume-text";
+import {
+  achievementLine,
+  dedupedSkillNames,
+  resumeSectionOrder,
+  type ResumeSectionKey,
+} from "@/lib/rewrite/format-resume-text";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -52,6 +57,45 @@ function fileBaseName(profile: CandidateProfile, jobTitle: string): string {
   return base || "rewritten-resume";
 }
 
+const SECTION_TITLES: Record<ResumeSectionKey, string> = {
+  summary: "Summary",
+  experience: "Experience",
+  projects: "Projects",
+  education: "Education",
+  skills: "Skills",
+  certifications: "Certifications",
+  achievements: "Achievements",
+  languages: "Languages",
+};
+
+function EntryTitle({ title, dates }: { title: string; dates: string }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <p className="text-sm font-semibold text-foreground">{title}</p>
+      {dates && <p className="text-xs text-muted-foreground">{dates}</p>}
+    </div>
+  );
+}
+
+function Bullets({ items }: { items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm leading-relaxed text-foreground/90">
+      {items.map((item, i) => (
+        <li key={i}>{item}</li>
+      ))}
+    </ul>
+  );
+}
+
+function Labelled({ label, text }: { label: string; text: string }) {
+  return (
+    <p className="mt-1 text-sm text-foreground/90">
+      <span className="font-medium text-foreground">{label}:</span> {text}
+    </p>
+  );
+}
+
 function formatDateRange(start: string, end: string): string {
   if (!start && !end) return "";
   if (!end) return start;
@@ -80,6 +124,95 @@ export function RewrittenResumeView({
     profile.links.portfolio,
     ...profile.links.other,
   ].filter((l): l is string => Boolean(l));
+
+  const renderSection = (key: ResumeSectionKey) => {
+    switch (key) {
+      case "summary":
+        return profile.summary ? (
+          <p className="text-sm leading-relaxed text-foreground">{profile.summary}</p>
+        ) : null;
+      case "experience":
+        return profile.experience.length > 0 ? (
+          <div className="space-y-3">
+            {profile.experience.map((exp, i) => (
+              <div key={i}>
+                <EntryTitle
+                  title={[exp.role, exp.company].filter(Boolean).join(" — ")}
+                  dates={formatDateRange(exp.startDate, exp.endDate)}
+                />
+                {exp.description && (
+                  <p className="mt-0.5 text-sm leading-relaxed text-foreground/90">{exp.description}</p>
+                )}
+                <Bullets items={exp.highlights} />
+                {exp.technologies.length > 0 && (
+                  <Labelled label="Technologies" text={exp.technologies.join(", ")} />
+                )}
+              </div>
+            ))}
+          </div>
+        ) : null;
+      case "projects":
+        return profile.projects.length > 0 ? (
+          <div className="space-y-3">
+            {profile.projects.map((proj, i) => (
+              <div key={i}>
+                <EntryTitle title={proj.name} dates="" />
+                {proj.description && (
+                  <p className="mt-0.5 text-sm leading-relaxed text-foreground/90">{proj.description}</p>
+                )}
+                <Bullets items={proj.highlights} />
+                {proj.technologies.length > 0 && (
+                  <Labelled label="Technologies" text={proj.technologies.join(", ")} />
+                )}
+                {proj.links.length > 0 && <Labelled label="Links" text={proj.links.join(", ")} />}
+              </div>
+            ))}
+          </div>
+        ) : null;
+      case "education":
+        return profile.education.length > 0 ? (
+          <div className="space-y-3">
+            {profile.education.map((edu, i) => (
+              <div key={i}>
+                <EntryTitle
+                  title={[[edu.degree, edu.field].filter(Boolean).join(" in "), edu.institution]
+                    .filter(Boolean)
+                    .join(" — ")}
+                  dates={formatDateRange(edu.startDate, edu.endDate)}
+                />
+                {edu.gpa && <Labelled label="GPA" text={edu.gpa} />}
+                {edu.coursework.length > 0 && (
+                  <Labelled label="Coursework" text={edu.coursework.join(", ")} />
+                )}
+                <Bullets items={edu.highlights} />
+              </div>
+            ))}
+          </div>
+        ) : null;
+      case "skills":
+        return skillNames.length > 0 ? (
+          <p className="text-sm text-foreground/90">{skillNames.join(", ")}</p>
+        ) : null;
+      case "certifications":
+        return profile.certifications.length > 0 ? (
+          <Bullets
+            items={profile.certifications.map((cert) =>
+              [cert.name, cert.issuer && `— ${cert.issuer}`, cert.date && `(${cert.date})`]
+                .filter(Boolean)
+                .join(" ")
+            )}
+          />
+        ) : null;
+      case "achievements":
+        return profile.achievements.length > 0 ? (
+          <Bullets items={profile.achievements.map(achievementLine)} />
+        ) : null;
+      case "languages":
+        return profile.languages.length > 0 ? (
+          <p className="text-sm text-foreground/90">{profile.languages.join(", ")}</p>
+        ) : null;
+    }
+  };
 
   const handleDownloadTxt = async () => {
     const { formatProfileAsPlainText } = await import(
@@ -191,10 +324,11 @@ export function RewrittenResumeView({
           </div>
         )}
 
-        {/* Formatted preview */}
+        {/* Formatted preview — same sections, order and content as the
+            Word and text downloads (see resumeSectionOrder). */}
         <div className="max-h-[32rem] overflow-y-auto rounded-lg border border-border bg-background p-4 sm:p-6">
           <div className="text-center">
-            <p className="text-base font-semibold text-foreground">
+            <p className="text-lg font-semibold text-foreground">
               {profile.fullName || "Your Name"}
             </p>
             {contact && (
@@ -205,131 +339,17 @@ export function RewrittenResumeView({
             )}
           </div>
 
-          {profile.summary && (
-            <section className="mt-4">
-              <h4 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Summary
-              </h4>
-              <p className="mt-1 text-sm leading-relaxed text-foreground">
-                {profile.summary}
-              </p>
-            </section>
-          )}
-
-          {profile.experience.length > 0 && (
-            <section className="mt-4">
-              <h4 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Experience
-              </h4>
-              <div className="mt-1.5 space-y-3">
-                {profile.experience.map((exp, i) => {
-                  const dateRange = formatDateRange(exp.startDate, exp.endDate);
-                  return (
-                    <div key={i}>
-                      <p className="text-sm font-medium text-foreground">
-                        {[exp.role, exp.company].filter(Boolean).join(" — ")}
-                        {dateRange && (
-                          <span className="ml-1.5 font-normal text-muted-foreground">
-                            ({dateRange})
-                          </span>
-                        )}
-                      </p>
-                      {exp.description && (
-                        <p className="mt-0.5 text-sm leading-relaxed text-foreground/90">
-                          {exp.description}
-                        </p>
-                      )}
-                      {exp.highlights.length > 0 && (
-                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm text-foreground/90">
-                          {exp.highlights.map((h, j) => (
-                            <li key={j}>{h}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          {profile.projects.length > 0 && (
-            <section className="mt-4">
-              <h4 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Projects
-              </h4>
-              <div className="mt-1.5 space-y-3">
-                {profile.projects.map((proj, i) => (
-                  <div key={i}>
-                    <p className="text-sm font-medium text-foreground">{proj.name}</p>
-                    {proj.description && (
-                      <p className="mt-0.5 text-sm leading-relaxed text-foreground/90">
-                        {proj.description}
-                      </p>
-                    )}
-                    {proj.highlights.length > 0 && (
-                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm text-foreground/90">
-                        {proj.highlights.map((h, j) => (
-                          <li key={j}>{h}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {profile.education.length > 0 && (
-            <section className="mt-4">
-              <h4 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Education
-              </h4>
-              <div className="mt-1.5 space-y-2">
-                {profile.education.map((edu, i) => {
-                  const dateRange = formatDateRange(edu.startDate, edu.endDate);
-                  const degreeField = [edu.degree, edu.field].filter(Boolean).join(" in ");
-                  return (
-                    <div key={i}>
-                      <p className="text-sm font-medium text-foreground">
-                        {[degreeField, edu.institution].filter(Boolean).join(" — ")}
-                        {dateRange && (
-                          <span className="ml-1.5 font-normal text-muted-foreground">
-                            ({dateRange})
-                          </span>
-                        )}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          {skillNames.length > 0 && (
-            <section className="mt-4">
-              <h4 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Skills
-              </h4>
-              <p className="mt-1 text-sm text-foreground/90">{skillNames.join(", ")}</p>
-            </section>
-          )}
-
-          {profile.certifications.length > 0 && (
-            <section className="mt-4">
-              <h4 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Certifications
-              </h4>
-              <ul className="mt-1 space-y-0.5 text-sm text-foreground/90">
-                {profile.certifications.map((cert, i) => (
-                  <li key={i}>
-                    {[cert.name, cert.issuer].filter(Boolean).join(" — ")}
-                    {cert.date && ` (${cert.date})`}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          {resumeSectionOrder(profile).map((key) => {
+            const content = renderSection(key);
+            return content ? (
+              <section key={key} className="mt-5">
+                <h4 className="border-b border-border pb-1 text-[11px] font-semibold uppercase tracking-wider text-foreground">
+                  {SECTION_TITLES[key]}
+                </h4>
+                <div className="mt-2">{content}</div>
+              </section>
+            ) : null;
+          })}
         </div>
 
         <p className="text-[10px] text-muted-foreground">

@@ -7,15 +7,23 @@
  * `import()` in components/rewritten-resume-view.tsx.
  *
  * Pure formatting only, same as format-resume-text.ts — no wording changes.
+ *
+ * Layout: one font (Calibri) throughout, section headings in small caps with
+ * a thin rule under them, dates aligned to the right margin, compact bullets
+ * and 0.75-inch margins, so the file opens in Word looking like a resume
+ * rather than a default document.
  */
 
 import {
+  AlignmentType,
+  BorderStyle,
   Document,
+  LevelFormat,
   Packer,
   Paragraph,
+  Tab,
+  TabStopType,
   TextRun,
-  HeadingLevel,
-  AlignmentType,
 } from "docx";
 import type {
   CandidateProfile,
@@ -25,7 +33,21 @@ import type {
   Certification,
   Achievement,
 } from "@/types";
-import { dedupedSkillNames } from "./format-resume-text";
+import {
+  achievementLine,
+  dedupedSkillNames,
+  resumeSectionOrder,
+  type ResumeSectionKey,
+} from "./format-resume-text";
+
+const FONT = "Calibri";
+const INK = "1F2937";
+const MUTED = "4B5563";
+const BULLETS = "resume-bullets";
+
+// A4 page, 0.75-inch margins: 11906 − 2 × 1080 twips of usable width.
+const PAGE_MARGIN = 1080;
+const RIGHT_EDGE = 11906 - 2 * PAGE_MARGIN;
 
 function formatDateRange(start: string, end: string): string {
   if (!start && !end) return "";
@@ -36,89 +58,90 @@ function formatDateRange(start: string, end: string): string {
 
 function sectionHeading(text: string): Paragraph {
   return new Paragraph({
-    text,
-    heading: HeadingLevel.HEADING_2,
-    spacing: { before: 240, after: 120 },
+    children: [
+      new TextRun({ text: text.toUpperCase(), bold: true, size: 22, color: INK, characterSpacing: 20 }),
+    ],
+    spacing: { before: 220, after: 100 },
+    border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: "9CA3AF", space: 2 } },
+    keepNext: true,
   });
 }
 
-function bodyParagraph(text: string, options: { bold?: boolean; bullet?: boolean } = {}): Paragraph {
+/** A bold entry title with its date range pushed to the right margin. */
+function entryTitle(title: string, dateRange: string): Paragraph {
   return new Paragraph({
-    children: [new TextRun({ text, bold: options.bold })],
-    bullet: options.bullet ? { level: 0 } : undefined,
-    spacing: { after: 80 },
+    children: [
+      new TextRun({ text: title, bold: true }),
+      ...(dateRange
+        ? [new TextRun({ children: [new Tab(), dateRange], color: MUTED })]
+        : []),
+    ],
+    tabStops: [{ type: TabStopType.RIGHT, position: RIGHT_EDGE }],
+    spacing: { before: 120, after: 40 },
+    keepNext: true,
+  });
+}
+
+function bodyParagraph(text: string): Paragraph {
+  return new Paragraph({ children: [new TextRun({ text })], spacing: { after: 60 } });
+}
+
+function labelledParagraph(label: string, text: string): Paragraph {
+  return new Paragraph({
+    children: [new TextRun({ text: `${label}: `, bold: true }), new TextRun({ text })],
+    spacing: { after: 60 },
+  });
+}
+
+function bullet(text: string): Paragraph {
+  return new Paragraph({
+    children: [new TextRun({ text })],
+    numbering: { reference: BULLETS, level: 0 },
+    spacing: { after: 40 },
   });
 }
 
 function experienceParagraphs(exp: Experience): Paragraph[] {
-  const paragraphs: Paragraph[] = [];
-  const dateRange = formatDateRange(exp.startDate, exp.endDate);
-  const titleParts = [exp.role, exp.company].filter(Boolean).join(" — ");
-  paragraphs.push(
-    new Paragraph({
-      children: [
-        new TextRun({ text: titleParts, bold: true }),
-        ...(dateRange ? [new TextRun({ text: `   (${dateRange})`, italics: true })] : []),
-      ],
-      spacing: { before: 160, after: 60 },
-    })
-  );
-  if (exp.description) paragraphs.push(bodyParagraph(exp.description));
-  for (const h of exp.highlights) paragraphs.push(bodyParagraph(h, { bullet: true }));
+  const title = [exp.role, exp.company].filter(Boolean).join(" — ");
+  const out = [entryTitle(title, formatDateRange(exp.startDate, exp.endDate))];
+  if (exp.description) out.push(bodyParagraph(exp.description));
+  for (const h of exp.highlights) out.push(bullet(h));
   if (exp.technologies.length > 0) {
-    paragraphs.push(bodyParagraph(`Technologies: ${exp.technologies.join(", ")}`));
+    out.push(labelledParagraph("Technologies", exp.technologies.join(", ")));
   }
-  return paragraphs;
+  return out;
 }
 
 function projectParagraphs(proj: Project): Paragraph[] {
-  const paragraphs: Paragraph[] = [
-    new Paragraph({
-      children: [new TextRun({ text: proj.name, bold: true })],
-      spacing: { before: 160, after: 60 },
-    }),
-  ];
-  if (proj.description) paragraphs.push(bodyParagraph(proj.description));
-  for (const h of proj.highlights) paragraphs.push(bodyParagraph(h, { bullet: true }));
+  const out = [entryTitle(proj.name, "")];
+  if (proj.description) out.push(bodyParagraph(proj.description));
+  for (const h of proj.highlights) out.push(bullet(h));
   if (proj.technologies.length > 0) {
-    paragraphs.push(bodyParagraph(`Technologies: ${proj.technologies.join(", ")}`));
+    out.push(labelledParagraph("Technologies", proj.technologies.join(", ")));
   }
-  return paragraphs;
+  if (proj.links.length > 0) out.push(labelledParagraph("Links", proj.links.join(", ")));
+  return out;
 }
 
 function educationParagraphs(edu: Education): Paragraph[] {
-  const paragraphs: Paragraph[] = [];
-  const dateRange = formatDateRange(edu.startDate, edu.endDate);
   const degreeField = [edu.degree, edu.field].filter(Boolean).join(" in ");
-  const header = [degreeField, edu.institution && `— ${edu.institution}`]
-    .filter(Boolean)
-    .join(" ");
-  paragraphs.push(
-    new Paragraph({
-      children: [
-        new TextRun({ text: header, bold: true }),
-        ...(dateRange ? [new TextRun({ text: `   (${dateRange})`, italics: true })] : []),
-      ],
-      spacing: { before: 160, after: 60 },
-    })
-  );
-  if (edu.gpa) paragraphs.push(bodyParagraph(`GPA: ${edu.gpa}`));
+  const title = [degreeField, edu.institution].filter(Boolean).join(" — ");
+  const out = [entryTitle(title, formatDateRange(edu.startDate, edu.endDate))];
+  if (edu.gpa) out.push(labelledParagraph("GPA", edu.gpa));
   if (edu.coursework.length > 0) {
-    paragraphs.push(bodyParagraph(`Coursework: ${edu.coursework.join(", ")}`));
+    out.push(labelledParagraph("Coursework", edu.coursework.join(", ")));
   }
-  for (const h of edu.highlights) paragraphs.push(bodyParagraph(h, { bullet: true }));
-  return paragraphs;
+  for (const h of edu.highlights) out.push(bullet(h));
+  return out;
 }
 
 function certificationParagraph(cert: Certification): Paragraph {
   const parts = [cert.name, cert.issuer && `— ${cert.issuer}`, cert.date && `(${cert.date})`];
-  return bodyParagraph(parts.filter(Boolean).join(" "), { bullet: true });
+  return bullet(parts.filter(Boolean).join(" "));
 }
 
 function achievementParagraph(ach: Achievement): Paragraph {
-  const header = [ach.title, ach.date && `(${ach.date})`].filter(Boolean).join(" ");
-  const text = ach.description ? `${header}: ${ach.description}` : header;
-  return bodyParagraph(text, { bullet: true });
+  return bullet(achievementLine(ach));
 }
 
 /**
@@ -130,7 +153,7 @@ export async function buildResumeDocument(profile: CandidateProfile): Promise<Bl
 
   children.push(
     new Paragraph({
-      children: [new TextRun({ text: profile.fullName || "Resume", bold: true, size: 32 })],
+      children: [new TextRun({ text: profile.fullName || "Resume", bold: true, size: 36, color: INK })],
       alignment: AlignmentType.CENTER,
       spacing: { after: 60 },
     })
@@ -140,7 +163,7 @@ export async function buildResumeDocument(profile: CandidateProfile): Promise<Bl
   if (contact) {
     children.push(
       new Paragraph({
-        children: [new TextRun({ text: contact, size: 20 })],
+        children: [new TextRun({ text: contact, size: 19, color: MUTED })],
         alignment: AlignmentType.CENTER,
         spacing: { after: 40 },
       })
@@ -156,56 +179,81 @@ export async function buildResumeDocument(profile: CandidateProfile): Promise<Bl
   if (links.length > 0) {
     children.push(
       new Paragraph({
-        children: [new TextRun({ text: links.join("  |  "), size: 20 })],
+        children: [new TextRun({ text: links.join("  |  "), size: 19, color: MUTED })],
         alignment: AlignmentType.CENTER,
-        spacing: { after: 120 },
+        spacing: { after: 80 },
       })
     );
   }
 
-  if (profile.summary) {
-    children.push(sectionHeading("Summary"));
-    children.push(bodyParagraph(profile.summary));
-  }
-
-  if (profile.experience.length > 0) {
-    children.push(sectionHeading("Experience"));
-    for (const exp of profile.experience) children.push(...experienceParagraphs(exp));
-  }
-
-  if (profile.projects.length > 0) {
-    children.push(sectionHeading("Projects"));
-    for (const proj of profile.projects) children.push(...projectParagraphs(proj));
-  }
-
-  if (profile.education.length > 0) {
-    children.push(sectionHeading("Education"));
-    for (const edu of profile.education) children.push(...educationParagraphs(edu));
-  }
-
   const skillNames = dedupedSkillNames(profile);
-  if (skillNames.length > 0) {
-    children.push(sectionHeading("Skills"));
-    children.push(bodyParagraph(skillNames.join(", ")));
-  }
-
-  if (profile.certifications.length > 0) {
-    children.push(sectionHeading("Certifications"));
-    for (const cert of profile.certifications) children.push(certificationParagraph(cert));
-  }
-
-  if (profile.achievements.length > 0) {
-    children.push(sectionHeading("Achievements"));
-    for (const ach of profile.achievements) children.push(achievementParagraph(ach));
-  }
-
-  if (profile.languages.length > 0) {
-    children.push(sectionHeading("Languages"));
-    children.push(bodyParagraph(profile.languages.join(", ")));
-  }
+  const sections: Record<ResumeSectionKey, () => Paragraph[]> = {
+    summary: () =>
+      profile.summary ? [sectionHeading("Summary"), bodyParagraph(profile.summary)] : [],
+    experience: () =>
+      profile.experience.length > 0
+        ? [sectionHeading("Experience"), ...profile.experience.flatMap(experienceParagraphs)]
+        : [],
+    projects: () =>
+      profile.projects.length > 0
+        ? [sectionHeading("Projects"), ...profile.projects.flatMap(projectParagraphs)]
+        : [],
+    education: () =>
+      profile.education.length > 0
+        ? [sectionHeading("Education"), ...profile.education.flatMap(educationParagraphs)]
+        : [],
+    skills: () =>
+      skillNames.length > 0 ? [sectionHeading("Skills"), bodyParagraph(skillNames.join(", "))] : [],
+    certifications: () =>
+      profile.certifications.length > 0
+        ? [sectionHeading("Certifications"), ...profile.certifications.map(certificationParagraph)]
+        : [],
+    achievements: () =>
+      profile.achievements.length > 0
+        ? [sectionHeading("Achievements"), ...profile.achievements.map(achievementParagraph)]
+        : [],
+    languages: () =>
+      profile.languages.length > 0
+        ? [sectionHeading("Languages"), bodyParagraph(profile.languages.join(", "))]
+        : [],
+  };
+  for (const key of resumeSectionOrder(profile)) children.push(...sections[key]());
 
   const doc = new Document({
-    sections: [{ children }],
+    styles: {
+      default: {
+        document: {
+          run: { font: FONT, size: 21, color: INK },
+          paragraph: { spacing: { line: 264 } },
+        },
+      },
+    },
+    numbering: {
+      config: [
+        {
+          reference: BULLETS,
+          levels: [
+            {
+              level: 0,
+              format: LevelFormat.BULLET,
+              text: "•",
+              alignment: AlignmentType.LEFT,
+              style: { paragraph: { indent: { left: 340, hanging: 220 } } },
+            },
+          ],
+        },
+      ],
+    },
+    sections: [
+      {
+        properties: {
+          page: {
+            margin: { top: PAGE_MARGIN, bottom: PAGE_MARGIN, left: PAGE_MARGIN, right: PAGE_MARGIN },
+          },
+        },
+        children,
+      },
+    ],
   });
 
   return Packer.toBlob(doc);

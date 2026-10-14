@@ -1,6 +1,11 @@
 import { describe, it, expect } from "vitest";
 import type { CandidateProfile, Skill } from "@/types";
-import { formatProfileAsPlainText, dedupedSkillNames } from "./format-resume-text";
+import {
+  formatProfileAsPlainText,
+  dedupedSkillNames,
+  achievementLine,
+  resumeSectionOrder,
+} from "./format-resume-text";
 
 function makeSkill(name: string, opts?: Partial<Skill>): Skill {
   return {
@@ -131,5 +136,34 @@ describe("formatProfileAsPlainText", () => {
     expect(text).toContain("TechStartup");
     expect(text).toContain("• Developed 5 API endpoints");
     expect(text).toContain("Technologies: Python, Flask");
+  });
+});
+
+describe("resume layout", () => {
+  it("puts Education before Projects when there is no work experience", () => {
+    const profile = makeProfile({ experience: [] });
+    const order = resumeSectionOrder(profile);
+    expect(order.indexOf("education")).toBeLessThan(order.indexOf("projects"));
+    const text = formatProfileAsPlainText(profile);
+    expect(text.indexOf("EDUCATION")).toBeLessThan(text.indexOf("PROJECTS"));
+  });
+
+  it("keeps Experience first when the candidate has work experience", () => {
+    const order = resumeSectionOrder(makeProfile());
+    expect(order.slice(0, 4)).toEqual(["summary", "experience", "projects", "education"]);
+  });
+
+  it("does not repeat a date that is already in the achievement title", () => {
+    expect(
+      achievementLine({ title: "University Hackathon 2025", date: "2025", description: "", evidenceIds: [] })
+    ).toBe("University Hackathon 2025");
+    expect(
+      achievementLine({ title: "Dean's List", date: "Fall 2025", description: "", evidenceIds: [] })
+    ).toBe("Dean's List (Fall 2025)");
+  });
+
+  it("separates sections with a blank line, not a row of box-drawing characters", () => {
+    const text = formatProfileAsPlainText(makeProfile());
+    expect(text).not.toContain("────");
   });
 });
