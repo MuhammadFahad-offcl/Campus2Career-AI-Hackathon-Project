@@ -21,6 +21,7 @@ Upload a resume and paste a target job or internship description. Campus2Career 
 - [How the scores work](#how-the-scores-work)
 - [How invented claims are kept out](#how-invented-claims-are-kept-out)
 - [Architecture](#architecture)
+- [My role](#my-role)
 - [Technology stack](#technology-stack)
 - [Getting started](#getting-started)
 - [Environment variables](#environment-variables)
@@ -166,6 +167,10 @@ All six workflows go through one function in `lib/ai/provider.ts`, ask for a JSO
 - Saved results are reused. A completed profile, an identical job description and an existing 7-day plan cause no new AI call.
 
 ---
+
+## My role
+
+I built this application. 16 of the repository's 18 commits are mine. They cover the dashboard pages and server actions, the shared UI components, the AI layer (`lib/ai`), the scoring rules (`lib/scoring`) and the resume rewrite flow (`lib/rewrite`). The other two commits update the README and add the CI workflow.
 
 ## Technology stack
 
