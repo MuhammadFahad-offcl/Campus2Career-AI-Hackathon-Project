@@ -290,7 +290,7 @@ schemas/                    Zod run-time contracts
 types/                      shared domain types
 supabase/migrations/        nine SQL migrations, 001 to 009
 proxy.ts                    request entry: session refresh and anonymous cookie
-ci.yml                      lint, type-check, test and build sequence (Node.js 22)
+.github/workflows/ci.yml    lint, type-check, test and build on every push and PR (Node.js 22)
 vercel.json                 daily schedule for /api/cron/cleanup
 ```
 
