@@ -1,5 +1,7 @@
 # Campus2Career AI
 
+[![CI](https://github.com/MuhammadFahad-offcl/Campus2Career-AI-Hackathon-Project/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MuhammadFahad-offcl/Campus2Career-AI-Hackathon-Project/actions/workflows/ci.yml)
+
 **AI career intelligence for students, internship seekers, fresh graduates and early-career professionals.**
 
 > Understand your gap. Fix your application. Become more job-ready.
